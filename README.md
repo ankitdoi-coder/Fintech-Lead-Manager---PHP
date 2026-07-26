@@ -1,58 +1,153 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MoneyBeing — Loan Eligibility & Lead Management Module
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel-based backend and admin portal that captures loan-application leads, scores them against a **database-driven Business Rule Engine (BRE)**, and gives an admin team a dashboard to review, filter, and export the results.
 
-## About Laravel
+> Built for the MoneyBeing PHP Laravel Full Stack Intern Assessment.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## ✅ Assessment Coverage
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Module | Requirement | Status |
+|---|---|---|
+| 1 | Customer loan application form (validated) | Done — `resources/views/welcome.blade.php` |
+| 2 | Credit score integration | Done — **mocked** (see [Credit Score Note](#credit-score-note)) |
+| 3 | DB-driven Business Rule Engine | Done — no hardcoded rules, see [BRE](#business-rule-engine) |
+| 4 | Admin login + dashboard metrics | Done — Sanctum token auth |
+| 5 | Lead management (search/filter/pagination) | Done — `GET /api/leads` |
+| 6 | BRE rule management (CRUD) | Done — `/api/rules` |
+| 7 | REST API — `POST /api/leads` | Done |
+| 8 | Duplicate lead validation | Done — unique `mobile_number` check |
+| Bonus | CSV export | Done — `GET /api/leads/export` |
+| Bonus | Docker setup | Done — `docker-compose.yml` |
+| Bonus | Postman collection | Done — `moneybeing_collection.json` |
+| Bonus | Swagger / API docs, Unit tests, Role-based auth | **Not implemented** — see [Roadmap](#not-done--roadmap) |
 
-## Learning Laravel
+I'd rather list what's genuinely finished than claim bonus points I haven't earned — the table above is accurate as of this commit.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 🚀 Key Features
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- **Dynamic Business Rule Engine** — evaluates Age, Income, Credit Score, and Loan-to-Value Ratio against rules stored in the `business_rules` table. Adding, editing, or deleting a rule from the admin panel changes eligibility outcomes immediately, with zero code deployment.
+- **Lead capture API** — `POST /api/leads` validates input, fetches a credit score, runs the BRE, persists the lead, and returns a structured JSON response in one call.
+- **Duplicate protection** — a second submission with an existing mobile number is rejected with `"Lead already exists"` instead of creating a duplicate row.
+- **Admin dashboard** — total leads, eligible/rejected counts, and average credit score, plus a searchable, filterable, paginated lead table.
+- **CSV export** — one-click export of all leads for offline reporting.
+- **Dockerized** — app (PHP-FPM), Nginx, and MySQL each run in their own container via `docker-compose`.
 
-## Agentic Development
+---
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Laravel 13, PHP 8.3+ |
+| Frontend | Blade, Bootstrap 5, vanilla JS |
+| Auth | Laravel Sanctum (token-based) |
+| Database | MySQL 8.0 |
+| Infra | Docker & Docker Compose (Nginx + PHP-FPM + MySQL) |
+
+---
+
+## 🏗️ Architecture Highlights
+
+- **Service pattern** — `CreditScoreService` and `BusinessRuleEngineService` sit outside the controllers so `LeadController` stays thin and both services are independently testable/reusable.
+- **Safe rule evaluation, not `eval()`** — the BRE reads `field_to_check`, `operator`, and `value` from the database and resolves the operator through an explicit `switch` (`>=`, `<=`, `>`, `<`, `==`). This keeps rule configuration fully dynamic without executing arbitrary PHP strings from the database, which is what a naive "dynamic PHP evaluation" implementation would otherwise risk.
+- **Derived context fields** — age (from date of birth) and loan-to-value ratio (`loan_amount_required / property_value`) are computed once per request and injected into the same context array the DB rules check against, so new rules can target either raw input fields or derived ones without touching the engine.
+- **Token-protected admin surface** — `/api/leads` (read), `/api/rules` (CRUD), and the CSV export all sit behind `auth:sanctum`; only `POST /api/login` and `POST /api/leads` (public lead submission) are open.
+
+### Credit Score Note
+
+The assessment allows a mocked score if a free bureau API isn't used — `CreditScoreService::fetchScore()` returns a random value between 550–850 rather than calling a real bureau, since genuine CIBIL-equivalent APIs require paid/KYC'd access. This is intentional and disclosed here per the assessment instructions, and the mock sits behind the same service interface a real integration would use, so swapping it out later is a one-file change.
+
+---
+
+## 📊 Database Schema (summary)
+
+- **`leads`** — customer + loan details, `credit_score`, `bre_status`, unique `mobile_number`.
+- **`business_rules`** — `rule_name`, `field_to_check`, `operator`, `value` — the entire BRE configuration lives here, nothing in code.
+- **`users`** — admin accounts, authenticated via Sanctum.
+
+Migrations and seeders (`AdminUserSeeder`, `BusinessRuleSeeder`) are included, so `migrate --seed` gives you a working admin account and a realistic starter rule set (min/max age, min income, min credit score, max loan-to-value).
+
+---
+
+## 🐳 Quick Start (Docker — recommended)
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/ankitdoi-coder/Fintech-Lead-Manager---PHP.git
+cd Fintech-Lead-Manager---PHP
+cp .env.example .env
+docker-compose up -d --build
+docker exec -it moneybeing_app php artisan key:generate
+docker exec -it moneybeing_app php artisan migrate --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Visit the app at **http://localhost:8000** and the admin panel at **http://localhost:8000/admin**.
 
-## Contributing
+> Note: `docker-compose.yml` provisions MySQL on host port `3307` with database `fintech_lead_manager`. Set these values in `.env` (`DB_CONNECTION=mysql`, `DB_HOST=db`, `DB_PORT=3306`, `DB_DATABASE=fintech_lead_manager`, `DB_USERNAME=root`, `DB_PASSWORD=root`) before running migrations — the shipped `.env.example` defaults to SQLite, which is fine for local (non-Docker) setup but not for the Docker stack.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 💻 Local Setup (without Docker)
 
-## Code of Conduct
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+# update DB_* in .env for your local MySQL instance
+php artisan migrate --seed
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## 📁 API Reference
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Base URL: `http://localhost:8000/api`
 
-## License
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/login` | — | Admin login, returns a Sanctum bearer token |
+| POST | `/leads` | — | Submit a loan application (public form / API) |
+| GET | `/leads` | Bearer token | List leads — supports `?search=` and `?bre_status=` |
+| GET | `/leads/export` | Bearer token | Download all leads as CSV |
+| GET | `/rules` | Bearer token | List BRE rules |
+| POST | `/rules` | Bearer token | Create a BRE rule |
+| PUT | `/rules/{id}` | Bearer token | Update a BRE rule |
+| DELETE | `/rules/{id}` | Bearer token | Delete a BRE rule |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+**Example — `POST /api/leads`**
+
+```json
+{
+  "status": "success",
+  "message": "Lead successfully submitted.",
+  "lead_id": 101,
+  "credit_score": 742,
+  "bre_status": "Eligible",
+  "rejection_reasons": []
+}
+```
+
+Import `moneybeing_collection.json` into Postman to exercise every endpoint above, including the login flow that auto-populates the bearer token for the protected requests.
+
+---
+
+## 👤 Default Admin Credentials
+
+- **Email:** `admin@moneybeing.com`
+- **Password:** `password123`
+
+(seeded by `AdminUserSeeder` — change or remove before any real deployment)
+
+
+
+---
+
+## 🎥 Submission Checklist
+
+- [✔] GitHub repository
+- [✔] SQL database dump (`database_dump.sql`)
+- [✔] `README.md` with setup instructions
+- [✔] Postman collection (`moneybeing_collection.json`)
+- [✔] 3–5 minute screen recording (architecture, BRE, credit score integration, workflow)
