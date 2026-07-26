@@ -1,11 +1,14 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\LeadController;
+use App\Http\Controllers\AuthController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// PUBLIC ROUTES (No token required)
+Route::post('/login', [AuthController::class, 'login']); // Admin logs in here
+Route::post('/leads', [LeadController::class, 'store']); // Customers submit applications here
 
-Route::post('/leads', [LeadController::class, 'store']);
+// SECURE ADMIN ROUTES (Token required)
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/leads', [LeadController::class, 'index']); // Admin fetches leads here
+});
