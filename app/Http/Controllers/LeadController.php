@@ -7,6 +7,7 @@ use App\Services\CreditScoreService;
 use App\Services\BusinessRuleEngineService;
 use Illuminate\Http\Request;
 
+
 class LeadController extends Controller
 {
     /**
@@ -59,6 +60,11 @@ class LeadController extends Controller
             'monthly_income' => 'required|numeric|min:0',
             'loan_amount_required' => 'required|numeric|min:0',
             'property_value' => 'required|numeric|min:0',
+            'consent' => 'required|accepted',
+        ],
+        [
+            'mobile_number.unique' => 'Lead already exists',
+            'consent.accepted' => 'You must provide your consent to proceed.'
         ]);
 
         // 1. Fetch the mock credit score
@@ -83,4 +89,47 @@ class LeadController extends Controller
             'data' => $lead
         ], 201);
     }
+
+    public function exportExcel()
+{
+    $leads = Lead::latest()->get();
+
+    $filename = "leads_export_" . date('Y-m-d') . ".csv";
+    
+    $headers = [
+        "Content-type" => "text/csv",
+        "Content-Disposition" => "attachment; filename=$filename",
+        "Pragma" => "no-cache",
+        "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
+        "Expires" => "0"
+    ];
+
+    $columns = ['ID', 'Full Name', 'Mobile Number', 'Email', 'City', 'Loan Type', 'Employment Type', 'Monthly Income', 'Loan Amount', 'Property Value', 'Credit Score', 'BRE Status', 'Created At'];
+
+    $callback = function() use($leads, $columns) {
+        $file = fopen('php://output', 'w');
+        fputcsv($file, $columns);
+
+        foreach ($leads as $lead) {
+            fputcsv($file, [
+                $lead->id,
+                $lead->full_name,
+                $lead->mobile_number,
+                $lead->email_id,
+                $lead->city,
+                $lead->loan_type,
+                $lead->employment_type,
+                $lead->monthly_income,
+                $lead->loan_amount_required,
+                $lead->property_value,
+                $lead->credit_score,
+                $lead->bre_status,
+                $lead->created_at,
+            ]);
+        }
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+}
 }
