@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Lead;
 use App\Services\CreditScoreService;
+use App\Services\BusinessRuleEngineService; 
 use Illuminate\Http\Request;
 
 class LeadController extends Controller
 {
-    public function store(Request $request, CreditScoreService $creditScoreService)
-    {
-        // Validate the incoming JSON payload
+    public function store(
+        Request $request, 
+        CreditScoreService $creditScoreService,
+        BusinessRuleEngineService $breService 
+    ) {
         $validatedData = $request->validate([
             'full_name' => 'required|string|max:100',
             'mobile_number' => 'required|string|max:15|unique:leads',
@@ -25,20 +28,25 @@ class LeadController extends Controller
             'property_value' => 'required|numeric|min:0',
         ]);
 
-        // get the credit Score of the cutsomer 
+        // 1. Fetch the mock credit score
         $score = $creditScoreService->fetchScore($validatedData['mobile_number']);
-        
-        // Attach the score to the validated data before saving
         $validatedData['credit_score'] = $score;
 
-        // Save directly to the database
+        // 2. Execute the Business Rule Engine
+        $breResult = $breService->evaluate($validatedData);
+        $validatedData['bre_status'] = $breResult['status'];
+
+        // 3. Store the lead
         $lead = Lead::create($validatedData);
 
-        // Return a success JSON response with the score displayed
+        // 4. Return the full JSON response, matching Module 7 requirements
         return response()->json([
             'status' => 'success',
             'message' => 'Lead successfully submitted.',
+            'lead_id' => $lead->id,
             'credit_score' => $score,
+            'bre_status' => $breResult['status'],
+            'rejection_reasons' => $breResult['reasons'], // Includes dynamic reasons if failed
             'data' => $lead
         ], 201);
     }
