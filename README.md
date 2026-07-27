@@ -144,6 +144,30 @@ Import `moneybeing_collection.json` into Postman to exercise every endpoint abov
 
 ---
 
+
+
+## 📸 Application Screenshots
+
+### Customer Interface (Responsive Design)
+| Welcome Page (Desktop) | Lead Form (Desktop) |
+| :---: | :---: |
+| <img src="ScreenShots/welcomepage.jpg" alt="Welcome Page" width="500"> | <img src="ScreenShots/leadform_mobile.jpg" alt="Lead Form Mobile" width="250"> |
+
+|  | Welcome Page (Mobile) | 
+| :---: | :---: |
+| <img src="ScreenShots/leadform.jpg" alt="Lead Form" width="500"> | <img src="ScreenShots/welcomepage_Mobile.jpg" alt="Welcome Page Mobile" width="250"> |
+
+### Admin Portal & Business Rule Engine (BRE)
+| Admin Login | Admin Dashboard Metrics |
+| :---: | :---: |
+| <img src="ScreenShots/adminLogin.jpg" alt="Admin Login" width="450"> | <img src="ScreenShots/AdminPanel.jpg" alt="Admin Dashboard" width="450"> |
+
+| BRE Rule Management | BRE Dashboard (Laptop View) |
+| :---: | :---: |
+| <img src="ScreenShots/BRE.jpg" alt="BRE Configuration" width="450"> | <img src="ScreenShots/BRE_laptop.jpg" alt="BRE Laptop View" width="450"> |
+
+
+
 ## 🎥 Submission Checklist
 
 - [✔] GitHub repository
